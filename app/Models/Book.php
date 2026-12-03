@@ -4,25 +4,36 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Interfaces\ExportableInterface;
-use App\Traits\JsonExportTrait;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-class Book extends AbstractEntity implements ExportableInterface
+class Book extends Model
 {
-    use JsonExportTrait;
+    use HasFactory;
 
-    public function __construct(
-        string $id,
-        string $createdAt,
-        private string $title,
-        private string $author,
-        private string $isbn
-    ) {
-        parent::__construct($id, $createdAt);
+    protected $fillable = [
+        'category_id',
+        'title',
+        'author',
+        'isbn',
+        'publication_year',
+        'available',
+    ];
+
+    protected $casts = [
+        'publication_year' => 'integer',
+        'available' => 'boolean',
+    ];
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
     }
 
-    public function getDetails(): string
+    public function tags(): BelongsToMany
     {
-        return "Книга #{$this->id}: «{$this->title}» — {$this->author} (ISBN: {$this->isbn}), додано {$this->createdAt}";
+        return $this->belongsToMany(Tag::class)->withTimestamps();
     }
 }

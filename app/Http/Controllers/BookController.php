@@ -4,91 +4,59 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\Book;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class BookController extends Controller
 {
-    /**
-     * @var array<int, array<string, mixed>>
-     */
-    private array $books = [
-        [
-            'id' => 1,
-            'title' => 'Кобзар',
-            'author' => 'Тарас Шевченко',
-            'isbn' => '978-966-01-0589-8',
-            'publication_year' => 1840,
-            'available' => true,
-        ],
-        [
-            'id' => 2,
-            'title' => 'Тигролови',
-            'author' => 'Іван Багряний',
-            'isbn' => '978-966-03-7812-4',
-            'publication_year' => 1944,
-            'available' => true,
-        ],
-        [
-            'id' => 3,
-            'title' => 'Тіні забутих предків',
-            'author' => 'Михайло Коцюбинський',
-            'isbn' => '978-617-12-4510-2',
-            'publication_year' => 1911,
-            'available' => false,
-        ],
-    ];
-
     public function index(): JsonResponse
     {
+        $books = Book::query()
+            ->with(['category:id,name', 'tags:id,name'])
+            ->where('available', true)
+            ->paginate(15);
+
         return response()->json([
             'status' => 'success',
-            'data' => $this->books,
+            'data' => $books,
         ], 200);
     }
 
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'category_id' => ['required', 'integer', 'exists:categories,id'],
             'title' => ['required', 'string', 'min:2', 'max:255'],
             'author' => ['required', 'string', 'min:2', 'max:255'],
-            'isbn' => ['required', 'string', 'min:10', 'max:20'],
+            'isbn' => ['required', 'string', 'min:10', 'max:20', 'unique:books,isbn'],
             'publication_year' => ['required', 'integer', 'min:1450', 'max:2026'],
+            'available' => ['nullable', 'boolean'],
+            'tags' => ['nullable', 'array'],
+            'tags.*' => ['integer', 'exists:tags,id'],
         ]);
 
-        $newBook = [
-            'id' => count($this->books) + 1,
-            'title' => $validated['title'],
-            'author' => $validated['author'],
-            'isbn' => $validated['isbn'],
-            'publication_year' => (int) $validated['publication_year'],
-            'available' => true,
-        ];
+        $book = Book::create($validated);
 
-        $this->books[] = $newBook;
+        if (! empty($validated['tags'])) {
+            $book->tags()->sync($validated['tags']);
+        }
+
+        $book->load(['category:id,name', 'tags:id,name']);
 
         return response()->json([
             'status' => 'created',
-            'data' => $newBook,
+            'data' => $book,
         ], 201);
     }
 
     public function show(string $id): JsonResponse
     {
-        $bookId = (int) $id;
-
-        foreach ($this->books as $book) {
-            if ($book['id'] === $bookId) {
-                return response()->json([
-                    'status' => 'success',
-                    'data' => $book,
-                ], 200);
-            }
-        }
+        $book = Book::with(['category', 'tags'])->findOrFail((int) $id);
 
         return response()->json([
-            'status' => 'error',
-            'message' => 'Книгу із зазначеним ідентифікатором не знайдено.',
-        ], 404);
+            'status' => 'success',
+            'data' => $book,
+        ], 200);
     }
 }

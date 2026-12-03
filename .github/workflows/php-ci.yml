@@ -26,6 +26,7 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate
+          touch database/database.sqlite
 
       - name: Lint code with Pint
         run: ./vendor/bin/pint --test
@@ -34,4 +35,4 @@ jobs:
         run: ./vendor/bin/phpunit tests/Unit
 
       - name: Run feature tests
-        run: php artisan test --filter=BookAccessTest
+        run: php artisan test --filter=Book
