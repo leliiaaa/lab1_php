@@ -23,16 +23,39 @@
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('books.*') ? 'active fw-semibold' : '' }}" href="{{ route('books.index') }}">Книги</a>
+                        <a class="nav-link {{ request()->routeIs('books.*') ? 'active fw-semibold' : '' }}"
+                           href="{{ route('books.index') }}">Книги</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('categories.*') ? 'active fw-semibold' : '' }}" href="{{ route('categories.index') }}">Категорії</a>
+                        <a class="nav-link {{ request()->routeIs('categories.*') ? 'active fw-semibold' : '' }}"
+                           href="{{ route('categories.index') }}">Категорії</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('tags.*') ? 'active fw-semibold' : '' }}" href="{{ route('tags.index') }}">Теги</a>
+                        <a class="nav-link {{ request()->routeIs('tags.*') ? 'active fw-semibold' : '' }}"
+                           href="{{ route('tags.index') }}">Теги</a>
                     </li>
                 </ul>
-                <a href="{{ route('books.create') }}" class="btn btn-light btn-sm fw-semibold">+ Додати книгу</a>
+
+                <ul class="navbar-nav ms-auto align-items-lg-center gap-2">
+                    @auth
+                        <li class="nav-item">
+                            <a href="{{ route('books.create') }}" class="btn btn-light btn-sm fw-semibold">+ Додати книгу</a>
+                        </li>
+                        <li class="nav-item">
+                            <span class="nav-link text-info fw-semibold">{{ Auth::user()->name }}</span>
+                        </li>
+                        <li class="nav-item">
+                            <form action="{{ route('logout') }}" method="POST" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-link nav-link">Вийти</button>
+                            </form>
+                        </li>
+                    @endauth
+                    @guest
+                        <li class="nav-item"><a class="nav-link" href="{{ route('login') }}">Увійти</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ route('register') }}">Реєстрація</a></li>
+                    @endguest
+                </ul>
             </div>
         </div>
     </nav>
@@ -47,7 +70,6 @@
 
         @yield('content')
     </div>
-
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
