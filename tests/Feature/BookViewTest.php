@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Book;
 use App\Models\Category;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -41,12 +42,20 @@ class BookViewTest extends TestCase
             ->assertSee('Тигролови')
             ->assertSee('Українська класика')
             ->assertSee('Топ обмінів')
+            ->assertSee('Увійти');
+
+        $user = User::factory()->create();
+        $this->actingAs($user)
+            ->get('/books')
+            ->assertStatus(200)
             ->assertSee('Додати нову книгу');
     }
 
     public function test_create_form_validates_input(): void
     {
-        $response = $this->post('/books', [
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->post('/books', [
             'title' => '',
             'author' => '',
             'isbn' => '',
@@ -55,58 +64,49 @@ class BookViewTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors([
-            'title',
-            'author',
-            'isbn',
-            'publication_year',
-            'category_id',
+            'title', 'author', 'isbn', 'publication_year', 'category_id',
         ]);
     }
 
     public function test_can_create_update_and_delete_book_via_forms(): void
     {
+        $user = User::factory()->create();
         $category = Category::factory()->create();
         $tags = Tag::factory()->count(2)->create();
 
-        $createResponse = $this->post('/books', [
+        $this->actingAs($user)->post('/books', [
             'category_id' => $category->id,
             'title' => 'Місто',
-            'author' => 'Валер\'ян Підмогильний',
+            'author' => "Валер'ян Підмогильний",
             'isbn' => '978-966-03-8210-7',
             'publication_year' => 1928,
             'available' => '1',
             'tags' => $tags->pluck('id')->toArray(),
-        ]);
-
-        $createResponse->assertRedirect(route('books.index'))
-            ->assertSessionHas('success');
+        ])->assertRedirect(route('books.index'))->assertSessionHas('success');
 
         $book = Book::where('isbn', '978-966-03-8210-7')->firstOrFail();
 
-        $this->get(route('books.edit', $book))
+        $this->actingAs($user)->get(route('books.edit', $book))
             ->assertStatus(200)
             ->assertSee('Місто');
 
-        $updateResponse = $this->put(route('books.update', $book), [
+        $this->actingAs($user)->put(route('books.update', $book), [
             'category_id' => $category->id,
             'title' => 'Місто (оновлене видання)',
-            'author' => 'Валер\'ян Підмогильний',
+            'author' => "Валер'ян Підмогильний",
             'isbn' => '978-966-03-8210-7',
             'publication_year' => 1928,
             'available' => '1',
             'tags' => [$tags->first()->id],
-        ]);
-
-        $updateResponse->assertRedirect(route('books.index'))
-            ->assertSessionHas('success');
+        ])->assertRedirect(route('books.index'))->assertSessionHas('success');
 
         $this->assertDatabaseHas('books', [
             'id' => $book->id,
             'title' => 'Місто (оновлене видання)',
         ]);
 
-        $deleteResponse = $this->delete(route('books.destroy', $book));
-        $deleteResponse->assertRedirect(route('books.index'))
+        $this->actingAs($user)->delete(route('books.destroy', $book))
+            ->assertRedirect(route('books.index'))
             ->assertSessionHas('success');
 
         $this->assertDatabaseMissing('books', ['id' => $book->id]);

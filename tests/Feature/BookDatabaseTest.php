@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Book;
 use App\Models\Category;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -32,20 +33,21 @@ class BookDatabaseTest extends TestCase
 
     public function test_can_create_book_with_category_and_tags_in_database(): void
     {
+        $user = User::factory()->create();
         $category = Category::factory()->create();
         $tags = Tag::factory()->count(2)->create();
 
         $payload = [
             'category_id' => $category->id,
             'title' => 'Місто',
-            'author' => 'Валер\'ян Підмогильний',
+            'author' => "Валер'ян Підмогильний",
             'isbn' => '978-966-03-8210-7',
             'publication_year' => 1928,
             'available' => '1',
             'tags' => $tags->pluck('id')->toArray(),
         ];
 
-        $response = $this->post('/books', $payload);
+        $response = $this->actingAs($user)->post('/books', $payload);
 
         $response->assertRedirect(route('books.index'))
             ->assertSessionHas('success');
@@ -54,6 +56,7 @@ class BookDatabaseTest extends TestCase
             'isbn' => '978-966-03-8210-7',
             'title' => 'Місто',
             'category_id' => $category->id,
+            'user_id' => $user->id,
         ]);
 
         $book = Book::where('isbn', '978-966-03-8210-7')->firstOrFail();

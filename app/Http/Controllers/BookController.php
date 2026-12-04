@@ -16,7 +16,7 @@ class BookController extends Controller
 {
     public function index(): View
     {
-        $books = Book::with(['category', 'tags'])
+        $books = Book::with(['category', 'tags', 'user'])
             ->orderByDesc('id')
             ->paginate(10);
 
@@ -45,6 +45,7 @@ class BookController extends Controller
         ]);
 
         $validated['available'] = $request->boolean('available');
+        $validated['user_id'] = auth()->id();
 
         $book = Book::create($validated);
         $book->tags()->sync($validated['tags'] ?? []);
@@ -56,13 +57,15 @@ class BookController extends Controller
 
     public function show(Book $book): View
     {
-        $book->load(['category', 'tags']);
+        $book->load(['category', 'tags', 'user']);
 
         return view('books.show', compact('book'));
     }
 
     public function edit(Book $book): View
     {
+        $this->authorize('update', $book);
+
         $categories = Category::orderBy('name')->get();
         $tags = Tag::orderBy('name')->get();
         $book->load('tags');
@@ -72,6 +75,8 @@ class BookController extends Controller
 
     public function update(Request $request, Book $book): RedirectResponse
     {
+        $this->authorize('update', $book);
+
         $validated = $request->validate([
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'title' => ['required', 'string', 'min:2', 'max:255'],
@@ -84,7 +89,6 @@ class BookController extends Controller
         ]);
 
         $validated['available'] = $request->boolean('available');
-
         $book->update($validated);
         $book->tags()->sync($validated['tags'] ?? []);
 
@@ -95,6 +99,8 @@ class BookController extends Controller
 
     public function destroy(Book $book): RedirectResponse
     {
+        $this->authorize('delete', $book);
+
         $book->delete();
 
         return redirect()

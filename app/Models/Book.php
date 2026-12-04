@@ -15,6 +15,7 @@ class Book extends Model
 
     protected $fillable = [
         'category_id',
+        'user_id',
         'title',
         'author',
         'isbn',
@@ -30,6 +31,11 @@ class Book extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function tags(): BelongsToMany
