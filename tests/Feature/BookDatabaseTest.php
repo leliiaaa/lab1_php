@@ -23,11 +23,11 @@ class BookDatabaseTest extends TestCase
             'available' => true,
         ]);
 
-        $response = $this->getJson('/books');
+        $response = $this->get('/books');
 
         $response->assertStatus(200)
-            ->assertJsonFragment(['title' => 'Кобзар'])
-            ->assertJsonFragment(['name' => 'Українська класика']);
+            ->assertSee('Кобзар')
+            ->assertSee('Українська класика');
     }
 
     public function test_can_create_book_with_category_and_tags_in_database(): void
@@ -41,14 +41,14 @@ class BookDatabaseTest extends TestCase
             'author' => 'Валер\'ян Підмогильний',
             'isbn' => '978-966-03-8210-7',
             'publication_year' => 1928,
-            'available' => true,
+            'available' => '1',
             'tags' => $tags->pluck('id')->toArray(),
         ];
 
-        $response = $this->withHeaders(['X-Reader-Token' => 'reader-kn41-token'])
-            ->postJson('/books', $payload);
+        $response = $this->post('/books', $payload);
 
-        $response->assertStatus(201);
+        $response->assertRedirect(route('books.index'))
+            ->assertSessionHas('success');
 
         $this->assertDatabaseHas('books', [
             'isbn' => '978-966-03-8210-7',
@@ -56,10 +56,11 @@ class BookDatabaseTest extends TestCase
             'category_id' => $category->id,
         ]);
 
-        $bookId = $response->json('data.id');
+        $book = Book::where('isbn', '978-966-03-8210-7')->firstOrFail();
+
         foreach ($tags as $tag) {
             $this->assertDatabaseHas('book_tag', [
-                'book_id' => $bookId,
+                'book_id' => $book->id,
                 'tag_id' => $tag->id,
             ]);
         }
