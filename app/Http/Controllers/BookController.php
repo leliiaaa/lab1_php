@@ -5,25 +5,33 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Book;
-use Illuminate\Http\JsonResponse;
+use App\Models\Category;
+use App\Models\Tag;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class BookController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(): View
     {
-        $books = Book::query()
-            ->with(['category:id,name', 'tags:id,name'])
-            ->where('available', true)
-            ->paginate(15);
+        $books = Book::with(['category', 'tags'])
+            ->orderByDesc('id')
+            ->paginate(10);
 
-        return response()->json([
-            'status' => 'success',
-            'data' => $books,
-        ], 200);
+        return view('books.index', compact('books'));
     }
 
-    public function store(Request $request): JsonResponse
+    public function create(): View
+    {
+        $categories = Category::orderBy('name')->get();
+        $tags = Tag::orderBy('name')->get();
+
+        return view('books.create', compact('categories', 'tags'));
+    }
+
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'category_id' => ['required', 'integer', 'exists:categories,id'],
@@ -36,27 +44,61 @@ class BookController extends Controller
             'tags.*' => ['integer', 'exists:tags,id'],
         ]);
 
+        $validated['available'] = $request->boolean('available');
+
         $book = Book::create($validated);
+        $book->tags()->sync($validated['tags'] ?? []);
 
-        if (! empty($validated['tags'])) {
-            $book->tags()->sync($validated['tags']);
-        }
-
-        $book->load(['category:id,name', 'tags:id,name']);
-
-        return response()->json([
-            'status' => 'created',
-            'data' => $book,
-        ], 201);
+        return redirect()
+            ->route('books.index')
+            ->with('success', 'Книгу успішно додано до каталогу!');
     }
 
-    public function show(string $id): JsonResponse
+    public function show(Book $book): View
     {
-        $book = Book::with(['category', 'tags'])->findOrFail((int) $id);
+        $book->load(['category', 'tags']);
 
-        return response()->json([
-            'status' => 'success',
-            'data' => $book,
-        ], 200);
+        return view('books.show', compact('book'));
+    }
+
+    public function edit(Book $book): View
+    {
+        $categories = Category::orderBy('name')->get();
+        $tags = Tag::orderBy('name')->get();
+        $book->load('tags');
+
+        return view('books.edit', compact('book', 'categories', 'tags'));
+    }
+
+    public function update(Request $request, Book $book): RedirectResponse
+    {
+        $validated = $request->validate([
+            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'title' => ['required', 'string', 'min:2', 'max:255'],
+            'author' => ['required', 'string', 'min:2', 'max:255'],
+            'isbn' => ['required', 'string', 'min:10', 'max:20', Rule::unique('books', 'isbn')->ignore($book->id)],
+            'publication_year' => ['required', 'integer', 'min:1450', 'max:2026'],
+            'available' => ['nullable', 'boolean'],
+            'tags' => ['nullable', 'array'],
+            'tags.*' => ['integer', 'exists:tags,id'],
+        ]);
+
+        $validated['available'] = $request->boolean('available');
+
+        $book->update($validated);
+        $book->tags()->sync($validated['tags'] ?? []);
+
+        return redirect()
+            ->route('books.index')
+            ->with('success', 'Інформацію про книгу успішно оновлено!');
+    }
+
+    public function destroy(Book $book): RedirectResponse
+    {
+        $book->delete();
+
+        return redirect()
+            ->route('books.index')
+            ->with('success', 'Книгу успішно видалено!');
     }
 }
