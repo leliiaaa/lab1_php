@@ -2,19 +2,24 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Book\StoreBookRequest;
+use App\Http\Requests\Book\UpdateBookRequest;
 use App\Http\Resources\BookResource;
 use App\Models\Book;
+use App\Services\BookService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
 
 class BookApiController extends Controller
 {
+    public function __construct(
+        private readonly BookService $bookService
+    ) {}
+
     #[OA\Get(
         path: '/books',
         summary: 'Отримати список книг із пагінацією',
@@ -25,9 +30,7 @@ class BookApiController extends Controller
     )]
     public function index(): AnonymousResourceCollection
     {
-        $books = Book::with(['category:id,name,slug', 'tags:id,name,slug', 'user:id,name'])
-            ->orderByDesc('id')
-            ->paginate(10);
+        $books = $this->bookService->getPaginatedList(10);
 
         return BookResource::collection($books);
     }
@@ -58,25 +61,14 @@ class BookApiController extends Controller
             new OA\Response(response: 422, description: 'Помилка валідації вхідних даних'),
         ]
     )]
-    public function store(Request $request): JsonResponse
+    public function store(StoreBookRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'title' => ['required', 'string', 'min:2', 'max:255'],
-            'author' => ['required', 'string', 'min:2', 'max:255'],
-            'isbn' => ['required', 'string', 'min:10', 'max:20', 'unique:books,isbn'],
-            'publication_year' => ['required', 'integer', 'min:1450', 'max:2026'],
-            'available' => ['nullable', 'boolean'],
-            'tags' => ['nullable', 'array'],
-            'tags.*' => ['integer', 'exists:tags,id'],
-        ]);
+        $this->authorize('create', Book::class);
 
+        $validated = $request->validated();
         $validated['available'] = $request->boolean('available', true);
-        $validated['user_id'] = $request->user()->id;
 
-        $book = Book::create($validated);
-        $book->tags()->sync($validated['tags'] ?? []);
-        $book->load(['category:id,name,slug', 'tags:id,name,slug', 'user:id,name']);
+        $book = $this->bookService->createBook($validated, $request->user());
 
         return (new BookResource($book))
             ->response()
@@ -97,9 +89,7 @@ class BookApiController extends Controller
     )]
     public function show(Book $book): BookResource
     {
-        $book->load(['category:id,name,slug', 'tags:id,name,slug', 'user:id,name']);
-
-        return new BookResource($book);
+        return new BookResource($book->load(['category', 'tags', 'user']));
     }
 
     #[OA\Put(
@@ -126,34 +116,13 @@ class BookApiController extends Controller
             new OA\Response(response: 404, description: 'Книгу не знайдено'),
         ]
     )]
-    public function update(Request $request, Book $book): BookResource
+    public function update(UpdateBookRequest $request, Book $book): BookResource
     {
         $this->authorize('update', $book);
 
-        $validated = $request->validate([
-            'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
-            'title' => ['sometimes', 'required', 'string', 'min:2', 'max:255'],
-            'author' => ['sometimes', 'required', 'string', 'min:2', 'max:255'],
-            'isbn' => ['sometimes', 'required', 'string', 'min:10', 'max:20', Rule::unique('books', 'isbn')->ignore($book->id)],
-            'publication_year' => ['sometimes', 'required', 'integer', 'min:1450', 'max:2026'],
-            'available' => ['nullable', 'boolean'],
-            'tags' => ['nullable', 'array'],
-            'tags.*' => ['integer', 'exists:tags,id'],
-        ]);
+        $updatedBook = $this->bookService->updateBook($book, $request->validated());
 
-        if (array_key_exists('available', $validated)) {
-            $validated['available'] = $request->boolean('available');
-        }
-
-        $book->update($validated);
-
-        if (array_key_exists('tags', $validated)) {
-            $book->tags()->sync($validated['tags'] ?? []);
-        }
-
-        $book->load(['category:id,name,slug', 'tags:id,name,slug', 'user:id,name']);
-
-        return new BookResource($book);
+        return new BookResource($updatedBook);
     }
 
     #[OA\Delete(
@@ -175,7 +144,7 @@ class BookApiController extends Controller
     {
         $this->authorize('delete', $book);
 
-        $book->delete();
+        $this->bookService->deleteBook($book);
 
         return response()->json([
             'message' => 'Книгу успішно видалено.',
