@@ -2,16 +2,17 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\BookController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ExchangeController;
+use App\Http\Controllers\HealthCheckController;
 use App\Http\Controllers\TagController;
+use App\Http\Controllers\Web\BookController;
 use App\Http\Controllers\WebAuthController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'home')->name('home');
 
-Route::get('/health', [ExchangeController::class, 'health'])->name('health');
+Route::get('/health', HealthCheckController::class)->name('health');
 Route::get('/exchanges/stats', [ExchangeController::class, 'stats'])->name('exchanges.stats');
 
 Route::middleware('guest')->group(function () {

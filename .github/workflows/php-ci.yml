@@ -36,3 +36,6 @@ jobs:
 
       - name: Run feature tests
         run: php artisan test --filter=Book
+
+env:
+  SENTRY_LARAVEL_DSN: ""

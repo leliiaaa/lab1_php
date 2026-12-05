@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Http\Middleware\CheckReaderToken;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Sentry\Laravel\Integration;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -16,12 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'book.access' => CheckReaderToken::class,
         ]);
-
-        $middleware->validateCsrfTokens(except: [
-            'books',
-            'books/*',
-        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        Integration::handles($exceptions);
     })->create();
